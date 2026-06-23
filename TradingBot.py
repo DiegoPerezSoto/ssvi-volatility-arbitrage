@@ -18,13 +18,13 @@ class TerminalUI:
     def limpiar_pantalla(self):
         os.system('cls' if os.name == 'nt' else 'clear')
 
-    def dibujar(self, current_price, open_price, fecha_apertura, vencimiento, df_radar, bot):
+    def dibujar(self, current_price, open_price, fecha_apertura, vencimientos, df_radar, bot):
         self.limpiar_pantalla()
         diff     = current_price - open_price
         diff_pct = (diff / open_price * 100) if open_price > 0 else 0
 
         print("=" * 95)
-        print(f"   QUANT LAB | TERMINAL IBKR  |  RELOJ: {datetime.now().strftime('%H:%M:%S')}")
+        print(f"    QUANT LAB | TERMINAL IBKR  |  RELOJ: {datetime.now().strftime('%H:%M:%S.%f')[:-4]}")
         print("=" * 95)
         print(f" [ ASSET TRACKER: {self.symbol} ]")
         print(f" CURRENT: ${current_price:,.2f} ({diff_pct:+.2f}%)   |   OPEN: ${open_price:,.2f} ({fecha_apertura})")
@@ -48,10 +48,14 @@ class TerminalUI:
 
         print(" Δ Delta: 0.52   Γ Gamma: 0.12   σ Vol: 28.1%")
         print("-" * 95)
-        print(f" [ OPTION RADAR | VENCIMIENTO: {vencimiento} ]")
+        
 
-        if not df_radar.empty:
-            print(df_radar.to_string(index=False))
+        if df_radar:
+            
+            for fecha, df in df_radar.items():
+                print(f" [ OPTION RADAR | VENCIMIENTO: {fecha} ]")
+                print(df.to_string(index=False))
+                print("-" * 95)
         else:
             print(" Esperando apertura de mercado o datos iniciales...")
 
@@ -107,7 +111,7 @@ class TradingBot:
     def ejecucion(self):
         try:
             while True:
-                self.ib.sleep(1)
+                self.ib.sleep(0.5)
                 self.portfoliomanager.actualizar_portfolio()
                 self.volatilidad.crear_radar(self.subyacente)
 
@@ -119,7 +123,7 @@ class TradingBot:
                     current_price,
                     self.apertura,
                     self.fecha_apertura,
-                    self.volatilidad.fecha_vencimiento,
+                    self.volatilidad.fecha_vencimientos,
                     self.volatilidad.df_radar,
                     self,
                 )
