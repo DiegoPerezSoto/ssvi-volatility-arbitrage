@@ -2,6 +2,18 @@ import nest_asyncio
 import pandas as pd
 from TradingBot import TradingBot
 
+"""
+Pequeño resumen para el githuib
+
+git add GestorVolatilidad.py  // git add .
+
+git commit -m "lo que quiera que ponga en el commit"
+
+git push 
+
+esos 3 comandos y ya
+"""
+
 # Configuraciones globales de entorno
 nest_asyncio.apply()
 pd.set_option('display.max_columns', None)
