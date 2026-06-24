@@ -23,12 +23,12 @@ class TerminalUI:
         diff     = current_price - open_price
         diff_pct = (diff / open_price * 100) if open_price > 0 else 0
 
-        print("=" * 95)
+        print("=" * 124)
         print(f"    QUANT LAB | TERMINAL IBKR  |  RELOJ: {datetime.now().strftime('%H:%M:%S.%f')[:-4]}")
-        print("=" * 95)
+        print("=" * 124)
         print(f" [ ASSET TRACKER: {self.symbol} ]")
         print(f" CURRENT: ${current_price:,.2f} ({diff_pct:+.2f}%)   |   OPEN: ${open_price:,.2f} ({fecha_apertura})")
-        print("-" * 95)
+        print("-" * 124)
         print(" [ PORTFOLIO RISK INFO ]")
         print(f" TOTAL EQUITY: ${bot.portfoliomanager.capital_total:,.2f} | "
               f"AVAILABLE: ${bot.portfoliomanager.disponible:,.2f} | "
@@ -47,19 +47,32 @@ class TerminalUI:
             print(" [ No hay posiciones abiertas ]")
 
         print(" Δ Delta: 0.52   Γ Gamma: 0.12   σ Vol: 28.1%")
-        print("-" * 95)
+        print("-" * 124)
         
-
         if df_radar:
-            
             for fecha, df in df_radar.items():
-                print(f" [ OPTION RADAR | VENCIMIENTO: {fecha} ]")
-                print(df.to_string(index=False))
-                print("-" * 95)
+                print(f"\n [ OPTION RADAR | VENCIMIENTO: {fecha} ]")
+                
+            
+                print(" ══════════════════════════ CALLS ══════════════════════════ │  STK  │ ══════════════════════════ PUTS ══════════════════════════")
+                
+             
+                columnas_espejo = [
+                    "C-Z", "C-OBI", "C-Sprd", "C-IVR", "C-Bid", "C-Ask", 
+                    "STRIKE", 
+                    "P-Bid", "P-Ask", "P-IVR", "IV-SVI", "P-Sprd", "P-OBI", "P-Z"
+                ]
+                
+
+                df_ordenado = df[[col for col in columnas_espejo if col in df.columns]]
+                
+                
+                print(df_ordenado.to_string(index=False))
+                print("═" * 124)
         else:
             print(" Esperando apertura de mercado o datos iniciales...")
 
-        print("=" * 95)
+        print("=" * 124)
         print(f" [ SYSTEM LOG ] -> STREAMING MODE ACTIVO")
 
 
