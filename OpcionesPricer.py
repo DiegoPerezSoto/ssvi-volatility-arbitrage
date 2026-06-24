@@ -38,7 +38,7 @@ class OpcionesPricer:
         return norm.pdf(d1) / (S * max(sigma, 0.0001) * np.sqrt(max(t, 0.000001)))
 
     @staticmethod
-    def hallar_iv_biseccion(precio_mercado, S, E, T, r, D, right):
+    def hallar_iv_biseccion(precio_mercado, S, E, T, r, D, right): 
         valor_minimo = max(0, S - E) if right == 'C' else max(0, E - S)
         if precio_mercado <= valor_minimo or np.isnan(precio_mercado):
             return 0.001

@@ -1,7 +1,7 @@
 class GestorSuscripciones:
     def __init__(self, ib_instancia):
         self.ib = ib_instancia
-        self._suscripciones = {}
+        self._suscripciones = {} #diccionario doble ponemos el id luego tenemos dos posibilidades owners o ticker, en ticker esta el objeto de datos y owners es un conjunto
 
     def suscribir(self, contract, owner):
         cid = contract.conId
