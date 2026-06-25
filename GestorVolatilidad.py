@@ -173,7 +173,7 @@ class GestorVolatilidad:
             
             _, params_svi = OpcionesPricer.calibrar_svi(strikes_svi_ord, ivs_svi_ord, current_price, t_val)
             
-            # Recorremos el diccionario creado para montar la tabla de doble ala
+            # Recorremos el diccionario creado para montar la tabla de straddle
             datos_finales = []
             for strike in sorted(dicc_strikes.keys()):
                 info_strike = dicc_strikes[strike]  #esto seria como un doble diccionario 
@@ -235,7 +235,7 @@ class GestorVolatilidad:
                     put_str_sprd = f"{p_data['sprd_pct']:.1f}%"
                     put_str_obi = f"+{p_data['obi']:.2f}" if p_data['obi'] > 0.4 else (f"{p_data['obi']:.2f}" if p_data['obi'] < -0.4 else f"{p_data['obi']:+.2f}")
 
-                # Estructura limpia e incluyendo los Spread % que habíamos perdido
+          
                 datos_finales.append({
                     "C-Z":      f"{call_z:+.1f}{call_alerta}",
                     "C-OBI":    call_str_obi,
