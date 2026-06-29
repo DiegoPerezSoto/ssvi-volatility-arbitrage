@@ -52,21 +52,37 @@ class TerminalUI:
         if df_radar:
             for fecha, df in df_radar.items():
                 print(f"\n [ OPTION RADAR | VENCIMIENTO: {fecha} ]")
+                print("═" * 124)
                 
-            
-                print(" ══════════════════════════ CALLS ══════════════════════════ │  STK  │ ══════════════════════════ PUTS ══════════════════════════")
+                # 1. Hacemos una copia y duplicamos la columna de IV para el lado de las Calls
+                df_copia = df.copy()
+                if "IV-SVI" in df_copia.columns:
+                    df_copia["IV-SVI-C"] = df_copia["IV-SVI"]  # Creamos el clon para la izquierda
                 
-             
+                # 2. Ahora sí, la lista tiene 15 columnas simétricas
                 columnas_espejo = [
-                    "C-Z", "C-OBI", "C-Sprd", "C-IVR", "C-Bid", "C-Ask", 
+                    "C-Z", "C-OBI", "C-Sprd", "C-IVR", "IV-SVI-C", "C-Bid", "C-Ask", 
                     "STRIKE", 
                     "P-Bid", "P-Ask", "P-IVR", "IV-SVI", "P-Sprd", "P-OBI", "P-Z"
                 ]
                 
-
-                df_ordenado = df[[col for col in columnas_espejo if col in df.columns]]
+                df_ordenado = df_copia[[col for col in columnas_espejo if col in df_copia.columns]].copy()
                 
+                # 3. Mapeamos los 15 títulos exactos (¡aquí estaba el descuadre!)
+                df_ordenado.columns = [
+                    "  C-Z ", " C-OBI", "C-Sprd", " C-IVR", "IV-SVI", " C-Bid", "  CALLS │", 
+                    "STRIKE", 
+                    "│ PUTS  ", " P-Ask", " P-IVR", "IV-SVI", "P-Sprd", " P-OBI", "  P-Z "
+                ]
                 
+                # 4. Redondeamos de forma segura
+                for col in df_ordenado.columns:
+                    try:
+                        df_ordenado[col] = df_ordenado[col].round(2)
+                    except:
+                        pass
+                
+                # 5. Imprimimos el espejo perfecto
                 print(df_ordenado.to_string(index=False))
                 print("═" * 124)
         else:
