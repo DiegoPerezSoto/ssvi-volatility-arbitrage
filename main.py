@@ -1,32 +1,45 @@
+"""Entry point for QuantLab SVI Volatility Radar.
+
+Usage:
+    python main.py
+
+Requires TWS or IB Gateway running locally with API access enabled.
+Default ports: 7497 (TWS paper trading), 4002 (IB Gateway live).
+"""
+
+import logging
+
 import nest_asyncio
 import pandas as pd
-from TradingBot import TradingBot
 
-"""
-Pequeño resumen para el githuib
+from trading_bot import TradingBot
 
-git add GestorVolatilidad.py  // git add .
+# The terminal screen is cleared ~10x/second by TerminalUI, so anything sent
+# only to the console is wiped before you can read it. Route logs to a file
+# as well so `tail -f quantlab_debug.log` (or PowerShell equivalent) shows
+# live, non-disappearing output of what's happening.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.FileHandler("quantlab_debug.log"),
+        logging.StreamHandler(),
+    ],
+)
 
-git commit -m "lo que quiera que ponga en el commit"
-
-git push 
-
-esos 3 comandos y ya
-"""
-
-# Configuraciones globales de entorno
 nest_asyncio.apply()
-pd.set_option('display.max_columns', None)
-pd.set_option('display.width', 1000)
-pd.set_option('display.colheader_justify', 'center')
 
-if __name__ == '__main__':
+pd.set_option("display.max_columns", None)
+pd.set_option("display.width", 1000)
+pd.set_option("display.colheader_justify", "center")
+
+if __name__ == "__main__":
     bot = TradingBot(
-        host='127.0.0.1',
-        puerto=7497, # Cambiar a 4002 para IB Gateway en producción
+        host="127.0.0.1",
+        port=4002,
         client_id=20,
-        symbol='NVDA',
-        r_interes=0.043,
+        symbol="META",
+        risk_free_rate=0.0375,
         div_yield=0.0,
     )
-    bot.iniciar()
+    bot.start()
