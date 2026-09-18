@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 _UNDERLYING_OWNER = "underlying"
 _LOOP_INTERVAL_SEC = 0.00001
 _STARTUP_SETTLE_SEC = 2
+_VISUALIZER_REFRESH_SEC = 8
 
 
 class TradingBot:
