@@ -17,6 +17,7 @@ from ib_insync import Option
 
 from options_pricer import OptionsPricer
 from subscription_manager import SubscriptionManager
+from yield_curve import YieldCurve
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class VolatilitySurfaceEngine:
     def __init__(
         self,
         subscription_manager: SubscriptionManager,
-        risk_free_rate: float,
+        risk_free_rate: YieldCurve,
         div_yield: float,
     ) -> None:
         self._subscriptions = subscription_manager
@@ -102,6 +103,7 @@ class VolatilitySurfaceEngine:
                 continue
 
             t = OptionsPricer.time_to_expiry(expiry)
+            r = self._risk_free_rate.get_rate(t)
             quotes_by_strike = {}
 
             for contract in contracts:
@@ -124,7 +126,7 @@ class VolatilitySurfaceEngine:
 
                 iv = max(
                     OptionsPricer.implied_vol_bisection(
-                        mid_price, spot, strike, t, self._risk_free_rate, self._div_yield, right
+                        mid_price, spot, strike, t, r, self._div_yield, right
                     ),
                     0.0001,
                 )

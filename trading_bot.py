@@ -21,9 +21,12 @@ from subscription_manager import SubscriptionManager
 from terminal_ui import TerminalUI
 from volatility_manager import VolatilityManager
 from volatility_visualizer import RealtimeVolatilityVisualizer
+from yield_curve import YieldCurve
 
 import queue 
 import multiprocessing
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +45,7 @@ class TradingBot:
         port: int,
         client_id: int,
         symbol: str,
-        risk_free_rate: float,
+        risk_free_rate: YieldCurve,
         div_yield: float,
     ) -> None:
         self.host = host

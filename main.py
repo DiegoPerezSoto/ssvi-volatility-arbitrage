@@ -16,6 +16,8 @@ import pandas as pd
 from trading_bot import TradingBot
 from volatility_visualizer import run_visualizer_process
 
+from yield_curve import YieldCurve
+
 
 # The terminal screen is cleared ~10x/second by TerminalUI, so anything sent
 # only to the console is wiped before you can read it. Route logs to a file
@@ -37,6 +39,8 @@ pd.set_option("display.width", 1000)
 pd.set_option("display.colheader_justify", "center")
 
 if __name__ == "__main__":
+
+    live_curve = YieldCurve.from_fred_api()
     data_queue = multiprocessing.Queue()
 
     visualizer_process = multiprocessing.Process(target = run_visualizer_process, args = (data_queue,), name = "Visualizer", daemon = False)
@@ -47,7 +51,7 @@ if __name__ == "__main__":
             port=4002,
             client_id=20,
             symbol="NVDA",
-            risk_free_rate=0.0375,
+            risk_free_rate= live_curve,
             div_yield=0.0,
         )
 

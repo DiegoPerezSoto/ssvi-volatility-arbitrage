@@ -12,6 +12,7 @@ from ib_insync import IB, Ticker
 from chain_selector import OptionChainSelector
 from radar_engine import VolatilitySurfaceEngine
 from subscription_manager import SubscriptionManager
+from yield_curve import YieldCurve
 
 _CHAIN_REFRESH_TTL_SEC = 600
 
@@ -24,7 +25,7 @@ class VolatilityManager:
         symbol: str,
         ib: IB,
         subscription_manager: SubscriptionManager,
-        risk_free_rate: float,
+        risk_free_rate: YieldCurve,
         div_yield: float,
     ) -> None:
         """Args:
