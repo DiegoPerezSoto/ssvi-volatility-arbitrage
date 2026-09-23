@@ -12,7 +12,7 @@ from ib_insync import IB, Ticker
 from chain_selector import OptionChainSelector
 from radar_engine import VolatilitySurfaceEngine
 from subscription_manager import SubscriptionManager
-from yield_curve import YieldCurve
+from rates_and_divs import YieldCurve
 
 _CHAIN_REFRESH_TTL_SEC = 600
 

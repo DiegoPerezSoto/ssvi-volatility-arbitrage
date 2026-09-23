@@ -17,7 +17,7 @@ from ib_insync import Option
 
 from options_pricer import OptionsPricer
 from subscription_manager import SubscriptionManager
-from yield_curve import YieldCurve
+from rates_and_divs import YieldCurve
 
 logger = logging.getLogger(__name__)
 

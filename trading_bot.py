@@ -21,7 +21,7 @@ from subscription_manager import SubscriptionManager
 from terminal_ui import TerminalUI
 from volatility_manager import VolatilityManager
 from volatility_visualizer import RealtimeVolatilityVisualizer
-from yield_curve import YieldCurve
+from rates_and_divs import YieldCurve
 
 import queue 
 import multiprocessing
@@ -45,7 +45,7 @@ class TradingBot:
         port: int,
         client_id: int,
         symbol: str,
-        risk_free_rate: YieldCurve,
+        risk_free_rate: YieldCurve,  
         div_yield: float,
     ) -> None:
         self.host = host
@@ -55,6 +55,7 @@ class TradingBot:
         self.risk_free_rate = risk_free_rate
         self.div_yield = div_yield
 
+        
         self.open_price: float = 0.0
         self.open_date: str = "N/A"
         self.underlying: Optional[Ticker] = None
@@ -169,7 +170,8 @@ class TradingBot:
 
         except KeyboardInterrupt:
             logger.info("Shutting down terminal safely...")
-            self.visualizer.close()
+            if hasattr(self, 'visualizer') and self.visualizer:
+                self.visualizer.close()
             self.ib.disconnect()
         except Exception:
             logger.exception("Unhandled error in main loop.")

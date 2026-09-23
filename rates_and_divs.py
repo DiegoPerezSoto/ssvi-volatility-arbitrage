@@ -1,7 +1,7 @@
-"""Dynamic interest rate term structure modeling via FRED API.
+"""Dynamic interest rate term structure and dividend yield modeling.
 
-Fetches live US Treasury yield curve rates and provides linear 
-interpolation for precise, time-matched options discounting.
+Fetches live US Treasury yield curve rates via FRED API and 
+continuous dividend yields via yfinance for options pricing.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import pandas_datareader.data as web
+import yfinance as yf
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,6 @@ class YieldCurve:
         """
         logger.info("Fetching live US Treasury yield curve from FRED API...")
         
-        # FRED series IDs for Treasury Constant Maturity rates
         series_map = {
             0.083: "DGS1MO",  # 1 Month
             0.25: "DGS3MO",   # 3 Months
@@ -51,7 +51,6 @@ class YieldCurve:
         }
         
         try:
-            # Fetch last 7 days to guarantee we hit the latest active trading day
             end = datetime.now()
             start = end - timedelta(days=7)
             
@@ -65,7 +64,7 @@ class YieldCurve:
                 rate_pct = latest_rates.get(series_id)
                 if not np.isnan(rate_pct):
                     tenors.append(tenor)
-                    rates.append(rate_pct / 100.0)  # Convert 5.25% to 0.0525
+                    rates.append(rate_pct / 100.0)
             
             logger.info("Yield curve successfully built with %d tenors.", len(tenors))
             return cls(tenors, rates)
@@ -73,3 +72,39 @@ class YieldCurve:
         except Exception as e:
             logger.error("Failed to fetch live rates from FRED: %s. Falling back to flat 4%% rate.", e)
             return cls([0.1, 30.0], [0.04, 0.04])
+
+
+class DividendManager:
+    """Fetches and caches continuous dividend yields for specific tickers."""
+
+    def __init__(self) -> None:
+        self._cache: dict[str, float] = {}
+
+    def get_dividend_yield(self, ticker: str) -> float:
+        """
+        Fetches the forward annual dividend yield for a given ticker.
+        Uses cached value if already fetched during this session to avoid API limits.
+        """
+        if ticker in self._cache:
+            return self._cache[ticker]
+
+        try:
+            logger.info("Fetching dividend yield for %s...", ticker)
+            stock = yf.Ticker(ticker)
+            info = stock.info
+            
+            div_yield = info.get('dividendYield') or info.get('yield') or 0.0
+            
+            
+            if div_yield > 0.15:
+                logger.warning("ALERTA: Dividendo irreal detectado (%.2f) para %s. Forzando a 0.0 para proteger SSVI.", div_yield, ticker)
+                div_yield = 0.0
+            
+            self._cache[ticker] = float(div_yield)
+            logger.info("Dividend yield for %s set to %.4f", ticker, self._cache[ticker])
+            return self._cache[ticker]
+            
+        except Exception as e:
+            logger.error("Failed to fetch dividend for %s: %s. Defaulting to 0.0", ticker, e)
+            self._cache[ticker] = 0.0
+            return 0.0

@@ -82,7 +82,7 @@ def _vega_jit(spot: float, strike: float, t: float, r: float, sigma: float, div_
 
 @njit(cache=True, fastmath=True)
 def _implied_vol_bisection_jit(market_price: float, spot: float, strike: float, t: float, r: float, div_yield: float, is_call: bool, n_iter: int, tol: float) -> float:
-    intrinsic = max(0.0, spot - strike) if is_call else max(0.0, strike - spot)
+    intrinsic = max(0.0, spot * math.exp(-div_yield * t) - strike * math.exp(-r * t)) if is_call else max(0.0, strike * math.exp(-r * t) - spot * math.exp(-div_yield * t))
     if market_price <= intrinsic or math.isnan(market_price):
         return 0.001
 
