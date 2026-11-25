@@ -83,10 +83,23 @@ def _vega_jit(spot: float, strike: float, t: float, r: float, sigma: float, div_
 @njit(cache=True, fastmath=True)
 def _implied_vol_bisection_jit(market_price: float, spot: float, strike: float, t: float, r: float, div_yield: float, is_call: bool, n_iter: int, tol: float) -> float:
     intrinsic = max(0.0, spot * math.exp(-div_yield * t) - strike * math.exp(-r * t)) if is_call else max(0.0, strike * math.exp(-r * t) - spot * math.exp(-div_yield * t))
-    if market_price <= intrinsic or math.isnan(market_price):
-        return 0.001
+    if not math.isfinite(market_price) or market_price <= intrinsic:
+        return math.nan
 
     low, high = 0.001, 4.0
+    
+    # --- NUEVO PARCHE DE LIMITES ---
+    if is_call:
+        p_low = _call_price_jit(spot, strike, t, r, low, div_yield)
+        p_high = _call_price_jit(spot, strike, t, r, high, div_yield)
+    else:
+        p_low = _put_price_jit(spot, strike, t, r, low, div_yield)
+        p_high = _put_price_jit(spot, strike, t, r, high, div_yield)
+        
+    if market_price <= p_low or market_price >= p_high:
+        return math.nan
+    # -------------------------------
+
     mid = low
     for _ in range(n_iter):
         mid = (low + high) / 2.0
@@ -102,6 +115,7 @@ def _implied_vol_bisection_jit(market_price: float, spot: float, strike: float, 
         if (high - low) < tol:
             break
     return mid
+
 
 @njit(cache=True, fastmath=True)
 def _ssvi_total_variance_jit(k, theta, rho_0, rho_infty, lam, eta, gamma):
@@ -179,19 +193,15 @@ class OptionsPricer:
 
     @staticmethod
     def implied_vol_bisection(
-        market_price: float,
-        spot: float,
-        strike: float,
-        t: float,
-        r: float,
-        div_yield: float,
-        right: str,
-        n_iter: int = 30,
-        tol: float = 1e-5,
+        market_price: float, spot: float, strike: float, t: float, r: float, div_yield: float, right: str, n_iter: int = 30, tol: float = 1e-5,
     ) -> float:
+        # --- NUEVO SEGURO ---
+        if not math.isfinite(market_price) or market_price <= 0:
+            return math.nan
+        # --------------------
         is_call = right.upper() == "C"
         return _implied_vol_bisection_jit(market_price, spot, strike, t, r, div_yield, is_call, n_iter, tol)
-
+    
     @staticmethod
     def time_to_expiry(expiry_str: str) -> float:
         """Converts IBKR expiry string ('%Y%m%d') to year-fraction."""
@@ -199,6 +209,30 @@ class OptionsPricer:
         delta = expiry_date - datetime.now()
         days = delta.days + delta.seconds / 86400
         return max(days / 365, 1e-6)
+
+    @staticmethod
+    def compute_ssvi_inputs(
+        spot: float, 
+        strikes: NDArray[np.float64], 
+        ivs: NDArray[np.float64], 
+        t: float, 
+        r: float, 
+        q: float
+    ) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """
+        Calculates the Forward price to derive log-moneyness (k) and total variance (w).
+        Returns (k_arr, w_obs) cleaned of NaNs.
+        """
+        # 1. Calcular el Forward price
+        forward = spot * math.exp((r - q) * t)
+        
+        # 2. Calcular Log-Moneyness y Total Variance Total
+        k_arr = np.log(strikes / forward)
+        w_obs = (ivs ** 2) * t
+        
+        # 3. Filtrar NaNs (que vienen de la bisección)
+        valid_mask = ~np.isnan(w_obs)
+        return k_arr[valid_mask], w_obs[valid_mask]
 
     @staticmethod
     def power_law_phi(theta: NDArray[np.float64] | float, eta: float, gamma: float) -> NDArray[np.float64] | float:
