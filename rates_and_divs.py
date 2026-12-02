@@ -13,6 +13,8 @@ import numpy as np
 import pandas_datareader.data as web
 import yfinance as yf
 
+import pandas as pd 
+
 logger = logging.getLogger(__name__)
 
 
@@ -93,9 +95,10 @@ class DividendManager:
             stock = yf.Ticker(ticker)
             info = stock.info
             
-            div_yield = info.get('dividendYield') or info.get('yield') or 0.0
-            
-            
+            rate = info.get("dividendRate") or info.get("trailingAnnualDividendRate") or 0.0
+            price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose") or 0.0
+            div_yield = float(rate) / float(price) if rate and price else 0.0
+                        
             if div_yield > 0.15:
                 logger.warning("ALERTA: Dividendo irreal detectado (%.2f) para %s. Forzando a 0.0 para proteger SSVI.", div_yield, ticker)
                 div_yield = 0.0
@@ -108,3 +111,33 @@ class DividendManager:
             logger.error("Failed to fetch dividend for %s: %s. Defaulting to 0.0", ticker, e)
             self._cache[ticker] = 0.0
             return 0.0
+
+
+class YieldCurveHistory:
+   
+    SERIES = {0.083: "DGS1MO", 0.25: "DGS3MO", 0.5: "DGS6MO", 1.0: "DGS1",
+              2.0: "DGS2", 5.0: "DGS5", 10.0: "DGS10", 30.0: "DGS30"}
+
+    def __init__(self, df):
+        self.df = df.sort_index().ffill()
+        self._cache = {}
+
+    @classmethod
+    def from_fred(cls, start, end):
+        df = web.DataReader(list(cls.SERIES.values()), "fred", start - timedelta(days=10), end)
+        return cls(df)
+
+    def for_date(self, fecha: str) -> YieldCurve:
+        if fecha in self._cache:
+            return self._cache[fecha]
+        previos = self.df[self.df.index < pd.Timestamp(fecha)]
+        if previos.empty:
+            raise ValueError(f"Sin datos FRED anteriores a {fecha}")
+        fila = previos.iloc[-1]
+        tenors, rates = [], []
+        for tenor, sid in self.SERIES.items():
+            v = fila.get(sid)
+            if pd.notna(v):
+                tenors.append(tenor); rates.append(float(v) / 100.0)
+        self._cache[fecha] = YieldCurve(tenors, rates)
+        return self._cache[fecha]
