@@ -31,6 +31,7 @@ class SubscriptionManager:
 
     def __init__(self, ib: IB) -> None:
         self._ib = ib
+        #self._ib.reqMarketDataType(4)  #use if you don´t have IBKR subscription ( 15 minutes delay)
         self._subscriptions: Dict[int, Subscription] = {}
 
     def subscribe(self, contract: Contract, owner: str) -> Ticker:
