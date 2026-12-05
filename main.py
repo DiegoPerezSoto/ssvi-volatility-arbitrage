@@ -25,7 +25,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[
-        logging.FileHandler("quantlab_debug.log"),
+        logging.FileHandler("quantlab_debug.log", mode = 'w'),
         logging.StreamHandler(),
     ],
 )
