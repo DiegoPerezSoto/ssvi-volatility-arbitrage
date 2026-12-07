@@ -1,1 +1,11 @@
 __pycache__/
+resultados_historicos*/
+pruebas_temp/
+analisis/
+logs/
+*.csv
+*.log
+
+
+__pycache__/
+*.pyc
