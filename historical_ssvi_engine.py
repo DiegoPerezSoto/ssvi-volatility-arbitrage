@@ -38,8 +38,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Filesystem paths (preserved for local environment compatibility)
-MARKET_DATA_DIR: Path = Path("./analisis/MarketData")
-RESULTS_DIR: Path = Path("./resultados_historicos_v3")
+MARKET_DATA_DIR: Path = Path("./analysis/MarketData")
+RESULTS_DIR: Path = Path("./calibrated_surfaces")
 
 OPTION_FILENAME_PATTERN: re.Pattern[str] = re.compile(
     r"^(?P<right>[CP])_(?P<expiry>\d{8})_(?P<strike>\d+(?:\.\d+)?)\.csv$"

@@ -30,7 +30,7 @@ from numpy.typing import NDArray
 import pandas as pd
 from scipy.special import ndtr
 
-# --- Parameters ---------------------------------------------------------------
+
 LAGS_MIN: list[int] = [1, 5, 15, 30, 60]
 START_MIN: int = 9 * 60 + 45        # skip 09:30-09:44 open (unstable calibration)
 END_MIN: int = 15 * 60 + 59
@@ -48,8 +48,9 @@ MAX_SAMPLE_ROWS: int = 2000
 CONTRACT_MULT: int = 100
 
 COLS: list[str] = [
-    "datetime", "expiry", "strike", "right", "otm", "spot", "forward",
-    "t_years", "mid_price", "bid", "ask", "iv_market", "iv_ssvi", "eta", "rho_0",
+    "datetime", "expiry", "strike", "right", "is_otm", "spot", "forward",
+    "time_to_expiry", "mid_price", "bid", "ask", "cum_volume",
+    "market_iv", "ssvi_iv", "eta", "rho_0",
 ]
 KEYS: list[str] = ["datetime", "expiry", "strike", "right"]
 
@@ -100,22 +101,22 @@ def load_surface(path: Path) -> pd.DataFrame:
     except ValueError as err:
         raise SystemExit(f"{path}: missing columns ({err}). Regenerate surface files.") from err
     df["datetime"] = pd.to_datetime(df["datetime"])
-    df["otm"] = df["otm"].astype(bool)
+    df["is_otm"] = df["is_otm"].astype(bool)
     return df
 
 
 def filter_quality(df: pd.DataFrame) -> pd.DataFrame:
     """Keep OTM quotes inside regular hours that pass surface quality checks."""
     mins = df["datetime"].dt.hour * 60 + df["datetime"].dt.minute
-    otm = df[df["otm"] & (mins >= START_MIN) & (mins <= END_MIN)]
-    by_ts = otm.groupby("datetime")
+    is_otm = df[df["is_otm"] & (mins >= START_MIN) & (mins <= END_MIN)]
+    by_ts = is_otm.groupby("datetime")
     ok = (
         (by_ts["strike"].transform("size") >= MIN_OTM_POINTS)
         & (by_ts["expiry"].transform("nunique") >= MIN_EXPIRIES)
-        & (otm["eta"] >= MIN_ETA)
-        & (otm["rho_0"].abs() < MAX_RHO0)
+        & (is_otm["eta"] >= MIN_ETA)
+        & (is_otm["rho_0"].abs() < MAX_RHO0)
     )
-    return otm[ok]
+    return is_otm[ok]
 
 
 def b76(
@@ -144,9 +145,9 @@ def calc_edges(quotes: pd.DataFrame, model_iv: NDArray[np.float64]) -> NDArray[n
     is_call = (quotes["right"] == "C").to_numpy(dtype=bool)
     F = quotes["forward"].to_numpy(dtype=float)
     K = quotes["strike"].to_numpy(dtype=float)
-    t = quotes["t_years"].to_numpy(dtype=float)
+    t = quotes["time_to_expiry"].to_numpy(dtype=float)
 
-    den = b76(F, K, t, quotes["iv_market"].to_numpy(dtype=float), is_call)
+    den = b76(F, K, t, quotes["market_iv"].to_numpy(dtype=float), is_call)
     num = b76(F, K, t, np.asarray(model_iv, dtype=float), is_call)
 
     with np.errstate(all="ignore"):
@@ -169,14 +170,14 @@ def run_test1_day(
 ) -> DayTest1:
     """Evaluate lag-0 upper bound and lagged executable edges for one ticker-day."""
     # Lag 0: unreachable bound (simultaneous signal and execution)
-    e0 = calc_edges(q, q["iv_ssvi"].to_numpy(dtype=float))
+    e0 = calc_edges(q, q["ssvi_iv"].to_numpy(dtype=float))
     ok0 = np.isfinite(e0)
     n0 = int(ok0.sum())
     pos0 = int((e0[ok0] > 0).sum())
     net0 = int((e0[ok0] > comm_per_share).sum())
 
     # Lagged execution: signal uses model IV at t; quotes come from t + lag
-    fut_cols = KEYS + ["forward", "t_years", "mid_price", "bid", "ask", "iv_market"]
+    fut_cols = KEYS + ["forward", "time_to_expiry", "mid_price", "bid", "ask", "market_iv"]
     nxt = df_all[fut_cols].copy()
     nxt["datetime"] = nxt["datetime"] - pd.Timedelta(minutes=lag)
     merged = q.merge(nxt, on=KEYS, suffixes=("", "_n"), how="inner")
@@ -189,18 +190,18 @@ def run_test1_day(
         "right": merged["right"],
         "strike": merged["strike"],
         "forward": merged["forward_n"],
-        "t_years": merged["t_years_n"],
+        "time_to_expiry": merged["time_to_expiry_n"],
         "mid_price": merged["mid_price_n"],
-        "iv_market": merged["iv_market_n"],
+        "market_iv": merged["market_iv_n"],
         "bid": merged["bid_n"],
         "ask": merged["ask_n"],
     })
-    e_lag = calc_edges(exec_df, merged["iv_ssvi"].to_numpy(dtype=float))
+    e_lag = calc_edges(exec_df, merged["ssvi_iv"].to_numpy(dtype=float))
     ok = np.isfinite(e_lag)
     valid_e = e_lag[ok]
 
     hs = ((merged["ask_n"] - merged["bid_n"]) / 2.0).to_numpy(dtype=float)
-    dev_abs = np.abs(merged["iv_market"] - merged["iv_ssvi"]).to_numpy(dtype=float) * 100.0
+    dev_abs = np.abs(merged["market_iv"] - merged["ssvi_iv"]).to_numpy(dtype=float) * 100.0
     idx = rng.choice(len(hs), size=min(MAX_SAMPLE_ROWS, len(hs)), replace=False)
 
     return DayTest1(
@@ -229,7 +230,7 @@ def corr_pair(x: NDArray[np.float64], y: NDArray[np.float64]) -> float:
 def run_test2_day(q: pd.DataFrame, step: int) -> dict[int, DayTest2]:
     """Compute intraday autocorrelation and tail retention across LAGS_MIN."""
     df = q.assign(
-        dev=(q["iv_market"] - q["iv_ssvi"]) * 100.0,
+        dev=(q["market_iv"] - q["ssvi_iv"]) * 100.0,
         cid=q["expiry"].astype(str) + "|" + q["strike"].astype(str) + "|" + q["right"],
     )
     # Subtract expiry-wide mean each minute to isolate contract-specific moves
@@ -274,7 +275,7 @@ def run_test2_day(q: pd.DataFrame, step: int) -> dict[int, DayTest2]:
     return out
 
 
-# --- Cross-day aggregation & reporting ----------------------------------------
+
 def day_stats(vals: list[float]) -> DayStats:
     """Compute cross-day mean, standard error (ddof=1), and valid day count."""
     arr = np.asarray([v for v in vals if np.isfinite(v)], dtype=float)
@@ -366,7 +367,7 @@ def build_report(
             out.append(grp1.to_string())
 
         out.extend([
-            "\nTEST 2 - PERSISTENCE of dev = iv_market - iv_ssvi (volatility points)",
+            "\nTEST 2 - PERSISTENCE of dev = iv_market - ssvi_iv (volatility points)",
             "rho_raw includes static contract bias | rho_demeaned removes it | SE = standard error ACROSS DAYS",
             "persist_top10% = fraction of large deviations still present after L minutes",
             "rho_idio = like rho_demeaned after subtracting the expiry-wide mean each minute (filters whole-fit jitter)",
@@ -391,7 +392,7 @@ def build_report(
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Validate SSVI smile dislocations (executability & persistence).")
-    ap.add_argument("path", nargs="?", default="historical_results_v3")
+    ap.add_argument("path", nargs="?", default="calibrated_surfaces")
     ap.add_argument("--start-date", default="0000-00-00")
     ap.add_argument("--lag", type=int, default=1, help="minutes between signal and execution (>= snapshot step)")
     ap.add_argument("--commission", type=float, default=0.65, help="$ per contract per side (verify IBKR schedule)")
