@@ -1,11 +1,15 @@
 __pycache__/
 resultados_historicos*/
 pruebas_temp/
-analisis/
+analysis/
 logs/
 *.csv
 *.log
 
-
-__pycache__/
+excluded_dates.txt
+informe_validacion_v3.txt
+informe_validacion.txt
+test_estructuras.py
+testshiftpost.py
+validador_definitivo.py
 *.pyc
