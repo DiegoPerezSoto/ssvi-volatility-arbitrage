@@ -1,0 +1,9 @@
+ib-insync==0.9.86
+matplotlib==3.10.8
+nest-asyncio==1.6.0
+numba==0.67.0
+numpy==2.4.3
+pandas==2.3.3
+pandas-datareader==0.11.1
+scipy==1.17.1
+yfinance==1.2.0
