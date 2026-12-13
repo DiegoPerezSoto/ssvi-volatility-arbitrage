@@ -89,25 +89,38 @@ This aligns spot and volume causally, inverts implied vols, calibrates a global 
 *(Multi-day datasets: `python surface_builder/historical_ssvi_engine.py YYYY-MM-DD [TICKER]`.)*
 
 ### 3. Unit tests
-
+ 
 ```bash
 pytest
 ```
-
+ 
 24 tests covering put-call parity, analytical vs. finite-difference delta/vega, IV round-trip and rejection of impossible prices, SSVI invariants (ATM total variance equals θ, non-negative variance), forward-based log-moneyness, and a calibration test checking that the optimizer reaches an objective at least as good as the generating parameters.
-
-### 4. Live IBKR volatility radar
-
+ 
+### 4. Research studies (persistence tests and backtest)
+ 
+These scripts produce the results reported in *Dislocation Persistence & Executability*. They read the calibrated surfaces written by step 2 (or by running the engine over a multi-day dataset):
+ 
+```bash
+python research/ssvi_surface_arb_research.py calibrated_surfaces --lag 1 --commission 0.65
+python research/execution_audit.py --data-dir calibrated_surfaces --z 4 --horizon 50
+```
+ 
+The first writes `dislocation_tests_report.txt`, `test1_summary_by_ticker.csv` and `test2_autocorr_by_ticker.csv`; the second writes `backtest_summary.csv`. Outputs go to the working directory, and the versions reported below are stored in `results/`.
+ 
+The studies need several sessions of data. With the single-day sample they run, but yield few or no signals and no bootstrap intervals (those require at least 3 sessions).
+ 
+### 5. Live IBKR volatility radar
+ 
 Requires TWS or IB Gateway locally (port `7497` paper, `4002` live) with US equities & options market data:
-
+ 
 ```bash
 python realtime/main.py
 ```
-
+ 
 *(Allow 10–30 s at start-up while contracts qualify and streams settle.)*
-
+ 
 ---
-
+ 
 ## Empirical Validation
 
 Computed offline by sampling calibrated surfaces across 18 tickers and up to 56 sessions (the validation script is not part of this repository). One vol pt = one percentage point of implied vol. `EBAY` (11 sessions) is flagged †; `MAR` (1 session, 113 quotes) is excluded from tables.
