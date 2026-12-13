@@ -11,15 +11,16 @@ Pipeline guarantees:
 
 Usage:
     python historical_ssvi_engine.py                  # Run full historical dataset
+    python historical_ssvi_engine.py --sample         # Run sample dataset (./data/sample)
     python historical_ssvi_engine.py 2026-10-05       # Filter by trading date
     python historical_ssvi_engine.py 2026-10-05 AAPL  # Filter by date and ticker
 """
 from __future__ import annotations
 
+import argparse
 import logging
 import math
 import re
-import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -28,8 +29,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from options_pricer import OptionsPricer
-from rates_and_divs import DividendManager, YieldCurve, YieldCurveHistory
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from realtime.options_pricer import OptionsPricer
+from realtime.rates_and_divs import DividendManager, YieldCurve, YieldCurveHistory
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,6 +48,7 @@ logger = logging.getLogger(__name__)
 
 # Filesystem paths (preserved for local environment compatibility)
 MARKET_DATA_DIR: Path = Path("./analysis/MarketData")
+SAMPLE_DATA_DIR: Path = Path("./data/sample")
 RESULTS_DIR: Path = Path("./calibrated_surfaces")
 
 OPTION_FILENAME_PATTERN: re.Pattern[str] = re.compile(
@@ -388,12 +398,19 @@ def process_ticker_day(
 
 def run_calibration_engine() -> None:
     """Entry point: traverse historical market data directories and calibrate SSVI surfaces."""
-    if not MARKET_DATA_DIR.exists():
-        logger.error("Market data directory not found: %s", MARKET_DATA_DIR)
-        return
+    parser = argparse.ArgumentParser(description="Historical SSVI Calibration Engine")
+    parser.add_argument("date", nargs="?", default=None, help="Filter by trading date (YYYY-MM-DD)")
+    parser.add_argument("ticker", nargs="?", default=None, help="Filter by ticker symbol")
+    parser.add_argument("--sample", action="store_true", help="Use ./data/sample instead of ./analysis/MarketData")
+    args = parser.parse_args()
 
-    date_filter: str | None = sys.argv[1] if len(sys.argv) > 1 else None
-    ticker_filter: str | None = sys.argv[2] if len(sys.argv) > 2 else None
+    data_dir: Path = SAMPLE_DATA_DIR if args.sample else MARKET_DATA_DIR
+    date_filter: str | None = args.date
+    ticker_filter: str | None = args.ticker
+
+    if not data_dir.exists():
+        logger.error("Market data directory not found: %s", data_dir)
+        return
 
     logger.info("Initializing FRED yield curve history and dividend manager...")
     yield_curve_history: YieldCurveHistory = YieldCurveHistory.from_fred(
@@ -402,7 +419,7 @@ def run_calibration_engine() -> None:
     dividend_manager: DividendManager = DividendManager()
 
     summary_records: list[dict[str, Any]] = []
-    for year_dir in sorted(p for p in MARKET_DATA_DIR.iterdir() if p.is_dir()):
+    for year_dir in sorted(p for p in data_dir.iterdir() if p.is_dir()):
         for date_dir in sorted(p for p in year_dir.iterdir() if p.is_dir()):
             if date_filter and date_dir.name != date_filter:
                 continue

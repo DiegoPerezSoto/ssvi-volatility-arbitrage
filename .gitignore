@@ -4,8 +4,11 @@ pruebas_temp/
 analysis/
 logs/
 *.csv
-!data/sample/2026-10-16/PLTR_calibrated_surface.csv
 !results/backtest_summary.csv
+data/*
+!data/sample/
+!data/sample/**
+
 *.log
 
 excluded_dates.txt
