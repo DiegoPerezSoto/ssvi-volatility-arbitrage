@@ -16,3 +16,4 @@ testshiftpost.py
 validador_definitivo.py
 *.pyc
 full_code_review.txt
+model_validation.py

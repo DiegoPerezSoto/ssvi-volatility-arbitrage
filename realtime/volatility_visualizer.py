@@ -222,7 +222,7 @@ def run_visualizer_process(data_queue: multiprocessing.Queue) -> None:
             visualizer.update(spot, slices)
 
         except queue.Empty:
-            visualizer.fig.canvas.flush_events
+            visualizer.fig.canvas.flush_events()
 
         
 

@@ -154,11 +154,12 @@ class VolatilitySurfaceEngine:
                 continue
 
             # Collect strict OTMs for global mesh calibration
+            forward = spot * np.exp((r - self._div_yield) * t)
             for strike, q_dict in quotes_by_strike.items():
                 for right, q in q_dict.items():
-                    is_otm = (right == "C" and strike >= spot) or (right == "P" and strike < spot)
+                    is_otm = (right == "C" and strike >= forward) or (right == "P" and strike < forward)
                     if is_otm:
-                        k = np.log(strike / spot)
+                        k = np.log(strike / forward)
                         w = (q.implied_vol ** 2) * t
                         otm_points.append((expiry, t, strike, k, q.implied_vol, w))
 
@@ -192,6 +193,8 @@ class VolatilitySurfaceEngine:
                 continue
 
             t = OptionsPricer.time_to_expiry(expiry)
+            r = self._risk_free_rate.get_rate(t)
+            forward = spot * np.exp((r - self._div_yield) * t)
             theta = expiry_thetas[expiry]
             quotes_by_strike = extracted_quotes[expiry]
 
@@ -214,7 +217,7 @@ class VolatilitySurfaceEngine:
                 quotes = quotes_by_strike[strike]
                 
                 if global_params is not None:
-                    k = np.log(strike / spot)
+                    k = np.log(strike / forward)
                     rho_0, rho_infty, lam, eta, gamma = global_params
                     w_fit = OptionsPricer.ssvi_total_variance(k, theta, rho_0, rho_infty, lam, eta, gamma)
                     iv_svi = np.sqrt(max(w_fit, 0.0) / t)
